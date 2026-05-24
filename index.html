@@ -1,0 +1,908 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1.0" />
+<title>Darshana Enterprises - Invoice Generator</title>
+<link rel="preconnect" href="https://cdnjs.cloudflare.com" crossorigin>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/exceljs/4.4.0/exceljs.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/FileSaver.js/2.0.5/FileSaver.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
+<style>
+  *,*::before,*::after { box-sizing: border-box; }
+  html, body { margin:0; padding:0; }
+  body {
+    font-family: Arial, Helvetica, sans-serif;
+    background:#f1f3f5;
+    color:#222;
+    line-height:1.4;
+  }
+  h1 { margin:0; }
+  .app {
+    max-width: 1100px;
+    margin: 0 auto;
+    padding: 16px;
+  }
+  .topbar {
+    display:flex;
+    align-items:center;
+    justify-content:space-between;
+    gap:12px;
+    background:#1e3a5f;
+    color:#fff;
+    padding:14px 18px;
+    border-radius:8px;
+    margin-bottom:16px;
+    flex-wrap:wrap;
+  }
+  .topbar h1 { font-size:18px; font-weight:600; }
+  .topbar .actions { display:flex; gap:8px; flex-wrap:wrap; }
+  button {
+    cursor:pointer;
+    border:0;
+    padding:9px 14px;
+    border-radius:6px;
+    font-size:13px;
+    font-weight:600;
+    transition:filter .15s;
+  }
+  button:hover { filter:brightness(1.1); }
+  button:active { transform:translateY(1px); }
+  .btn-primary { background:#2f80ed; color:#fff; }
+  .btn-success { background:#1e9e5a; color:#fff; }
+  .btn-danger  { background:#e53935; color:#fff; }
+  .btn-ghost   { background:rgba(255,255,255,0.18); color:#fff; }
+  .btn-mini    { padding:4px 8px; font-size:11px; }
+
+  .settings {
+    background:#fff;
+    border:1px solid #d8dde3;
+    border-radius:8px;
+    padding:14px 16px;
+    margin-bottom:16px;
+  }
+  .settings h2 {
+    font-size:13px;
+    text-transform:uppercase;
+    letter-spacing:.5px;
+    color:#1e3a5f;
+    margin:0 0 10px;
+  }
+  .settings-grid {
+    display:grid;
+    grid-template-columns: repeat(auto-fit,minmax(180px,1fr));
+    gap:10px;
+  }
+  .settings-grid label {
+    display:flex;
+    flex-direction:column;
+    font-size:12px;
+    color:#555;
+    gap:4px;
+  }
+  .settings-grid input, .settings-grid select {
+    border:1px solid #cfd6dd;
+    border-radius:5px;
+    padding:6px 8px;
+    font-size:13px;
+    font-family:inherit;
+  }
+
+  /* Invoice paper */
+  .paper {
+    background:#fff;
+    border:1px solid #cfd6dd;
+    border-radius:6px;
+    box-shadow:0 1px 3px rgba(0,0,0,.06);
+    padding:24px 28px;
+    color:#000;
+  }
+
+  .inv-header { text-align:center; margin-bottom:6px; }
+  .inv-header .gst { font-size:11px; font-weight:600; }
+  .inv-header .company { font-size:22px; font-weight:700; letter-spacing:.5px; }
+  .inv-address { font-size:11px; text-align:center; padding-bottom:6px; border-bottom:1.5px solid #000; }
+
+  .inv-title { text-align:center; font-weight:700; font-size:15px; margin:6px 0; text-decoration:underline; }
+
+  .inv-meta {
+    display:grid;
+    grid-template-columns: 1fr 200px;
+    gap:10px;
+    border:1.5px solid #000;
+  }
+  .inv-meta .to {
+    padding:6px 8px;
+    border-right:1px solid #000;
+    font-size:11px;
+    white-space:pre-wrap;
+  }
+  .inv-meta .meta-right {
+    display:flex;
+    flex-direction:column;
+  }
+  .inv-meta .meta-right > div {
+    padding:6px 8px;
+    border-bottom:1px solid #000;
+    font-size:12px;
+  }
+  .inv-meta .meta-right > div:last-child { border-bottom:0; }
+  .inv-meta .meta-right label {
+    font-weight:600;
+    display:block;
+    font-size:10px;
+    text-transform:uppercase;
+    color:#444;
+  }
+  .editable {
+    outline:none;
+    min-height:1em;
+    display:inline-block;
+    min-width:60px;
+  }
+  .editable:focus { background:#fff8c4; }
+  [contenteditable="true"] { cursor:text; }
+  .placeholder:empty::before {
+    content: attr(data-placeholder);
+    color:#999;
+    font-style:italic;
+  }
+
+  table.items {
+    width:100%;
+    border-collapse:collapse;
+    margin-top:0;
+    border:1.5px solid #000;
+  }
+  table.items th, table.items td {
+    border:1px solid #000;
+    padding:5px 6px;
+    font-size:11px;
+    text-align:center;
+    vertical-align:middle;
+  }
+  table.items th {
+    background:#e9eef5;
+    font-weight:700;
+    font-size:11px;
+  }
+  table.items td.desc { text-align:left; }
+  table.items td .editable { display:block; min-width:auto; min-height:1.2em; }
+  table.items td input.cell {
+    border:0;
+    outline:0;
+    background:transparent;
+    width:100%;
+    text-align:center;
+    font:inherit;
+    color:inherit;
+    padding:0;
+  }
+  table.items td input.cell:focus { background:#fff8c4; }
+  table.items td.amount { text-align:right; font-weight:600; }
+  .row-actions {
+    width:30px;
+  }
+  .row-actions button {
+    background:#e53935;
+    color:#fff;
+    padding:2px 6px;
+    font-size:10px;
+    border-radius:3px;
+  }
+  .add-row-cell {
+    text-align:center !important;
+    padding:6px !important;
+    background:#f6f8fa;
+  }
+
+  .totals-area {
+    display:grid;
+    grid-template-columns: 1fr 320px;
+    border:1.5px solid #000;
+    border-top:0;
+  }
+  .totals-area .words {
+    padding:8px 10px;
+    border-right:1px solid #000;
+    font-size:11px;
+    font-style:italic;
+  }
+  .totals-area .totals {
+    display:flex;
+    flex-direction:column;
+  }
+  .totals-row {
+    display:grid;
+    grid-template-columns: 1fr 130px;
+    border-bottom:1px solid #000;
+    font-size:11px;
+  }
+  .totals-row:last-child { border-bottom:0; }
+  .totals-row .label {
+    padding:5px 8px;
+    border-right:1px solid #000;
+    font-weight:600;
+    background:#f4f6f9;
+  }
+  .totals-row .value {
+    padding:5px 8px;
+    text-align:right;
+    font-weight:600;
+  }
+  .totals-row.grand .label,
+  .totals-row.grand .value {
+    background:#1e3a5f;
+    color:#fff;
+    font-size:12px;
+  }
+  .totals-row input.tax-rate {
+    width:42px;
+    border:1px solid #cfd6dd;
+    border-radius:3px;
+    padding:1px 3px;
+    text-align:center;
+    font-size:11px;
+  }
+
+  .bank-sig {
+    display:grid;
+    grid-template-columns: 1fr 280px;
+    border:1.5px solid #000;
+    border-top:0;
+  }
+  .bank-sig .bank {
+    padding:8px 10px;
+    border-right:1px solid #000;
+    font-size:11px;
+    white-space:pre-wrap;
+  }
+  .bank-sig .sig {
+    padding:8px 10px;
+    text-align:center;
+    font-weight:700;
+    font-size:12px;
+    display:flex;
+    flex-direction:column;
+    justify-content:space-between;
+    min-height:80px;
+  }
+
+  .controls-bar {
+    display:flex;
+    gap:8px;
+    flex-wrap:wrap;
+    align-items:center;
+    margin:14px 0 6px;
+  }
+  .controls-bar .spacer { flex:1; }
+  .hint {
+    font-size:11px;
+    color:#5b6470;
+    margin: 6px 2px 12px;
+  }
+
+  /* Print styles */
+  @media print {
+    body { background:#fff; }
+    .topbar, .settings, .controls-bar, .hint, .no-print { display:none !important; }
+    .app { max-width:none; padding:0; margin:0; }
+    .paper { border:0; box-shadow:none; padding:8px; }
+  }
+
+  /* For PDF export, hide row delete buttons */
+  .exporting .row-actions,
+  .exporting .add-row-cell {
+    display:none !important;
+  }
+  .exporting .editable:focus { background:transparent; }
+
+  @media (max-width: 760px) {
+    .inv-meta { grid-template-columns: 1fr; }
+    .inv-meta .to { border-right:0; border-bottom:1px solid #000; }
+    .totals-area, .bank-sig { grid-template-columns: 1fr; }
+    .totals-area .words { border-right:0; border-bottom:1px solid #000; }
+    .bank-sig .bank { border-right:0; border-bottom:1px solid #000; }
+    table.items th, table.items td { font-size:10px; padding:3px; }
+  }
+</style>
+</head>
+<body>
+<div class="app">
+
+  <!-- Top bar -->
+  <div class="topbar no-print">
+    <h1>Darshana Enterprises — Invoice Generator</h1>
+    <div class="actions">
+      <button class="btn-success" onclick="downloadExcel()">⬇ Excel</button>
+      <button class="btn-primary" onclick="downloadPDF()">⬇ PDF</button>
+      <button class="btn-ghost" onclick="window.print()">🖨 Print</button>
+      <button class="btn-ghost" onclick="resetInvoice()">↺ Reset</button>
+    </div>
+  </div>
+
+  <!-- Settings -->
+  <div class="settings no-print">
+    <h2>Settings</h2>
+    <div class="settings-grid">
+      <label>Bill No.
+        <input type="text" id="setBillNo" value="04" />
+      </label>
+      <label>Invoice Date
+        <input type="date" id="setDate" />
+      </label>
+      <label>CGST %
+        <input type="number" id="setCgst" value="9" step="0.01" />
+      </label>
+      <label>SGST %
+        <input type="number" id="setSgst" value="9" step="0.01" />
+      </label>
+      <label>Advance Amount
+        <input type="number" id="setAdvance" value="0" step="0.01" />
+      </label>
+      <label>Royalty Amount
+        <input type="number" id="setRoyalty" value="0" step="0.01" />
+      </label>
+      <label>Show Royalty Row
+        <select id="setShowRoyalty">
+          <option value="no">No</option>
+          <option value="yes">Yes</option>
+        </select>
+      </label>
+    </div>
+  </div>
+
+  <p class="hint no-print">
+    Tip: Click any text in the invoice below to edit it. Use the table buttons to add or remove material rows. The total in words is calculated automatically.
+  </p>
+
+  <!-- Invoice paper -->
+  <div id="invoice" class="paper">
+    <div class="inv-header">
+      <div class="gst" contenteditable="true">GST NO:- 27BTLPT3173Q1ZO</div>
+      <div class="company" contenteditable="true">DARSHANA ENTERPRISES</div>
+    </div>
+    <div class="inv-address" contenteditable="true">Add:- Shop No A-3, H No. 746, Ground Floor, Near Barwai Pool, Old Mumbai Pune Highway, Panvel 410206.</div>
+
+    <div class="inv-title">Tax Invoice</div>
+
+    <div class="inv-meta">
+      <div class="to">
+<div style="font-weight:700;">To,</div>
+<div id="customerBlock" contenteditable="true" class="placeholder" data-placeholder="Customer name and address...">VISHVAMUKH INFRA SOLUTION LLP
+HO Add - R Zillaparishad School Vakadi, Ground Floor 07/003, Green Acress Phasel,
+Morbe road vakadi raigad - 421206
+Plant Add - Plot No 20/c/1, Behind Lancer Container Lines LtdYard,
+Palaspa Road, sangurli phata shirdhon panvel, Maharashtra 410221
+GSTN NO - 27AAVFV8995L1ZN</div>
+      </div>
+      <div class="meta-right">
+        <div>
+          <label>Date</label>
+          <span id="dispDate">05/05/2026</span>
+        </div>
+        <div>
+          <label>Bill No</label>
+          <span id="dispBillNo">04</span>
+        </div>
+      </div>
+    </div>
+
+    <table class="items">
+      <thead>
+        <tr>
+          <th style="width:34px;">Sr. No</th>
+          <th style="width:74px;">DATE</th>
+          <th style="width:88px;">VEHICLE NO.</th>
+          <th style="width:64px;">CHALLAN NO</th>
+          <th>DESCRIPTION</th>
+          <th style="width:90px;">Quantity</th>
+          <th style="width:70px;">Unit / Rate</th>
+          <th style="width:90px;">AMOUNT</th>
+          <th class="row-actions no-print"></th>
+        </tr>
+      </thead>
+      <tbody id="itemsBody"></tbody>
+      <tfoot class="no-print">
+        <tr>
+          <td colspan="9" class="add-row-cell">
+            <button class="btn-primary btn-mini" onclick="addRow()">+ Add Material Row</button>
+          </td>
+        </tr>
+      </tfoot>
+    </table>
+
+    <div class="totals-area">
+      <div class="words">
+        <div style="font-weight:700;">Total Invoice in Words:</div>
+        <div id="totalInWords">—</div>
+      </div>
+      <div class="totals">
+        <div class="totals-row">
+          <div class="label">Total Amount</div>
+          <div class="value" id="subTotal">0.00</div>
+        </div>
+        <div class="totals-row">
+          <div class="label">CGST <span id="lblCgst">9</span>%</div>
+          <div class="value" id="cgstAmt">0.00</div>
+        </div>
+        <div class="totals-row">
+          <div class="label">SGST <span id="lblSgst">9</span>%</div>
+          <div class="value" id="sgstAmt">0.00</div>
+        </div>
+        <div class="totals-row" id="rowRoyalty" style="display:none;">
+          <div class="label">Royalty</div>
+          <div class="value" id="royaltyAmt">0.00</div>
+        </div>
+        <div class="totals-row">
+          <div class="label">Advance Amount</div>
+          <div class="value" id="advanceAmt">-</div>
+        </div>
+        <div class="totals-row grand">
+          <div class="label">Final Amount</div>
+          <div class="value" id="grandTotal">0.00</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="bank-sig">
+      <div class="bank" contenteditable="true">Bank Details:
+Bank Name — ICICI BANK
+Branch — MOHOPADA - WASAMBE BRANCH
+Account No. 162705005570
+IFSC Code: ICIC0001627</div>
+      <div class="sig">
+        <div>&nbsp;</div>
+        <div>FOR DARSHANA ENTERPRISES</div>
+      </div>
+    </div>
+  </div>
+
+</div>
+
+<script>
+/* ---------------- Data + State ---------------- */
+const DESCRIPTIONS = ['10 mm', '20 mm', 'crush send', 'sand', 'aggregate'];
+const UNITS = ['tons', 'brass', 'cum', 'nos', 'kg'];
+
+const defaultRows = [
+  { date:'08/04/2026', vehicle:'MH46DC4343', challan:'051', desc:'10 mm',      qty:32.11, unit:'tons', rate:450 },
+  { date:'08/04/2026', vehicle:'MH46DC4343', challan:'052', desc:'20 mm',      qty:34.43, unit:'tons', rate:450 },
+  { date:'11/04/2026', vehicle:'MH46DC4343', challan:'053', desc:'20 mm',      qty:36.64, unit:'tons', rate:450 },
+  { date:'13/04/2026', vehicle:'MH46DC4343', challan:'054', desc:'10 mm',      qty:34.09, unit:'tons', rate:450 },
+];
+
+let rows = defaultRows.map(r => ({ ...r }));
+
+/* ---------------- Helpers ---------------- */
+function todayDDMMYYYY() {
+  const d = new Date();
+  const dd = String(d.getDate()).padStart(2,'0');
+  const mm = String(d.getMonth()+1).padStart(2,'0');
+  return `${dd}/${mm}/${d.getFullYear()}`;
+}
+function isoToDDMMYYYY(iso) {
+  if (!iso) return '';
+  const [y,m,d] = iso.split('-');
+  return `${d}/${m}/${y}`;
+}
+function fmt(n) {
+  if (!isFinite(n)) return '0.00';
+  return Number(n).toLocaleString('en-IN', { minimumFractionDigits:2, maximumFractionDigits:2 });
+}
+function num(v) { const x = parseFloat(v); return isFinite(x) ? x : 0; }
+
+/* Indian numbering: number to words */
+function numberToWords(num) {
+  num = Math.round(num);
+  if (num === 0) return 'Zero Only';
+  const ones = ['','One','Two','Three','Four','Five','Six','Seven','Eight','Nine','Ten','Eleven','Twelve','Thirteen','Fourteen','Fifteen','Sixteen','Seventeen','Eighteen','Nineteen'];
+  const tens = ['','','Twenty','Thirty','Forty','Fifty','Sixty','Seventy','Eighty','Ninety'];
+  function two(n){ return n<20 ? ones[n] : tens[Math.floor(n/10)] + (n%10 ? ' ' + ones[n%10] : ''); }
+  function three(n){
+    let s = '';
+    if (n>99){ s = ones[Math.floor(n/100)] + ' Hundred'; n %= 100; if (n) s += ' '; }
+    if (n) s += two(n);
+    return s;
+  }
+  let result = '';
+  const crore = Math.floor(num / 10000000); num %= 10000000;
+  const lakh  = Math.floor(num / 100000);   num %= 100000;
+  const thou  = Math.floor(num / 1000);     num %= 1000;
+  const rest  = num;
+  if (crore) result += three(crore) + ' Crore ';
+  if (lakh)  result += three(lakh)  + ' Lakh ';
+  if (thou)  result += three(thou)  + ' Thousand ';
+  if (rest)  result += three(rest);
+  return result.trim() + ' Only';
+}
+
+/* ---------------- Rendering ---------------- */
+function rowTemplate(idx, r) {
+  return `
+    <tr data-i="${idx}">
+      <td>${idx+1}</td>
+      <td><input class="cell" type="text" data-f="date"    value="${esc(r.date)}" /></td>
+      <td><input class="cell" type="text" data-f="vehicle" value="${esc(r.vehicle)}" /></td>
+      <td><input class="cell" type="text" data-f="challan" value="${esc(r.challan)}" /></td>
+      <td class="desc"><input class="cell" type="text" data-f="desc" value="${esc(r.desc)}" list="descList" style="text-align:left;" /></td>
+      <td>
+        <input class="cell" type="number" step="0.01" data-f="qty" value="${r.qty}" style="width:55%;" />
+        <input class="cell" type="text" data-f="unit" value="${esc(r.unit)}" list="unitList" style="width:42%;font-size:10px;" />
+      </td>
+      <td><input class="cell" type="number" step="0.01" data-f="rate" value="${r.rate}" /></td>
+      <td class="amount" data-amount="${idx}">${fmt(num(r.qty)*num(r.rate))}</td>
+      <td class="row-actions no-print"><button onclick="removeRow(${idx})" title="Remove">✕</button></td>
+    </tr>`;
+}
+function esc(v){ return String(v ?? '').replace(/"/g,'&quot;'); }
+
+function render() {
+  const body = document.getElementById('itemsBody');
+  body.innerHTML = rows.map((r,i) => rowTemplate(i,r)).join('');
+
+  // wire row inputs
+  body.querySelectorAll('input.cell').forEach(inp => {
+    inp.addEventListener('input', onCellInput);
+  });
+
+  // datalists once
+  if (!document.getElementById('descList')) {
+    const dl1 = document.createElement('datalist'); dl1.id='descList';
+    DESCRIPTIONS.forEach(d => { const o=document.createElement('option'); o.value=d; dl1.appendChild(o); });
+    document.body.appendChild(dl1);
+    const dl2 = document.createElement('datalist'); dl2.id='unitList';
+    UNITS.forEach(d => { const o=document.createElement('option'); o.value=d; dl2.appendChild(o); });
+    document.body.appendChild(dl2);
+  }
+
+  recalc();
+}
+
+function onCellInput(e) {
+  const tr = e.target.closest('tr');
+  const i = +tr.dataset.i;
+  const f = e.target.dataset.f;
+  rows[i][f] = (f === 'qty' || f === 'rate') ? num(e.target.value) : e.target.value;
+  if (f === 'qty' || f === 'rate') {
+    tr.querySelector('.amount').textContent = fmt(rows[i].qty * rows[i].rate);
+    recalc();
+  }
+}
+
+function addRow() {
+  rows.push({ date: todayDDMMYYYY(), vehicle:'MH46DC4343', challan:'', desc:'10 mm', qty:0, unit:'tons', rate:450 });
+  render();
+}
+function removeRow(i) {
+  rows.splice(i,1);
+  render();
+}
+
+function recalc() {
+  const cgstRate = num(document.getElementById('setCgst').value);
+  const sgstRate = num(document.getElementById('setSgst').value);
+  const advance  = num(document.getElementById('setAdvance').value);
+  const royalty  = num(document.getElementById('setRoyalty').value);
+  const showRoy  = document.getElementById('setShowRoyalty').value === 'yes';
+
+  const subtotal = rows.reduce((s,r) => s + num(r.qty)*num(r.rate), 0);
+  const cgst = subtotal * cgstRate / 100;
+  const sgst = subtotal * sgstRate / 100;
+  const total = subtotal + cgst + sgst - (showRoy ? royalty : 0) - advance;
+
+  document.getElementById('subTotal').textContent   = fmt(subtotal);
+  document.getElementById('cgstAmt').textContent    = fmt(cgst);
+  document.getElementById('sgstAmt').textContent    = fmt(sgst);
+  document.getElementById('royaltyAmt').textContent = fmt(royalty);
+  document.getElementById('advanceAmt').textContent = advance ? fmt(advance) : '-';
+  document.getElementById('grandTotal').textContent = fmt(total);
+  document.getElementById('lblCgst').textContent    = cgstRate;
+  document.getElementById('lblSgst').textContent    = sgstRate;
+  document.getElementById('rowRoyalty').style.display = showRoy ? '' : 'none';
+  document.getElementById('totalInWords').textContent = numberToWords(total);
+}
+
+/* ---------------- Settings wiring ---------------- */
+function wireSettings() {
+  const billNo = document.getElementById('setBillNo');
+  const date   = document.getElementById('setDate');
+  const cgst   = document.getElementById('setCgst');
+  const sgst   = document.getElementById('setSgst');
+  const adv    = document.getElementById('setAdvance');
+  const roy    = document.getElementById('setRoyalty');
+  const showR  = document.getElementById('setShowRoyalty');
+
+  const today = new Date();
+  date.value = `${today.getFullYear()}-${String(today.getMonth()+1).padStart(2,'0')}-${String(today.getDate()).padStart(2,'0')}`;
+  document.getElementById('dispDate').textContent = isoToDDMMYYYY(date.value);
+  document.getElementById('dispBillNo').textContent = billNo.value;
+
+  billNo.addEventListener('input', () => document.getElementById('dispBillNo').textContent = billNo.value);
+  date.addEventListener('input',  () => document.getElementById('dispDate').textContent = isoToDDMMYYYY(date.value));
+  [cgst, sgst, adv, roy, showR].forEach(el => el.addEventListener('input', recalc));
+}
+
+/* ---------------- Reset ---------------- */
+function resetInvoice() {
+  if (!confirm('Clear all data and start a fresh invoice?')) return;
+  rows = [{ date: todayDDMMYYYY(), vehicle:'MH46DC4343', challan:'', desc:'10 mm', qty:0, unit:'tons', rate:450 }];
+  document.getElementById('setAdvance').value = 0;
+  document.getElementById('setRoyalty').value = 0;
+  document.getElementById('setShowRoyalty').value = 'no';
+  render();
+}
+
+/* ---------------- PDF Download ---------------- */
+function downloadPDF() {
+  const inv = document.getElementById('invoice');
+  inv.classList.add('exporting');
+  const billNo = document.getElementById('setBillNo').value || 'invoice';
+  const filename = `Darshana_Invoice_${billNo}_${document.getElementById('dispDate').textContent.replace(/\//g,'-')}.pdf`;
+  html2pdf().set({
+    margin: 8,
+    filename,
+    image: { type:'jpeg', quality:0.98 },
+    html2canvas: { scale: 2, useCORS: true, backgroundColor:'#ffffff' },
+    jsPDF: { unit:'mm', format:'a4', orientation:'portrait' }
+  }).from(inv).save().then(() => {
+    inv.classList.remove('exporting');
+  }).catch(err => {
+    inv.classList.remove('exporting');
+    alert('PDF export failed: ' + err.message);
+  });
+}
+
+/* ---------------- Excel Download ---------------- */
+async function downloadExcel() {
+  const wb = new ExcelJS.Workbook();
+  wb.creator = 'Darshana Enterprises';
+  const ws = wb.addWorksheet('Invoice', {
+    pageSetup: { paperSize: 9, orientation:'portrait', fitToPage:true, fitToWidth:1, fitToHeight:0, margins:{ left:0.3,right:0.3,top:0.3,bottom:0.3,header:0,footer:0 } }
+  });
+
+  // Column widths matching original (A..H)
+  ws.columns = [
+    { width: 6 },   // A Sr No
+    { width: 12 },  // B Date
+    { width: 14 },  // C Vehicle
+    { width: 10 },  // D Challan
+    { width: 24 },  // E Description
+    { width: 14 },  // F Quantity
+    { width: 11 },  // G Rate
+    { width: 14 },  // H Amount
+  ];
+
+  const thin = { style:'thin', color:{ argb:'FF000000' } };
+  const border = { top:thin, left:thin, bottom:thin, right:thin };
+  const center = { vertical:'middle', horizontal:'center', wrapText:true };
+  const left   = { vertical:'middle', horizontal:'left',   wrapText:true };
+  const right  = { vertical:'middle', horizontal:'right',  wrapText:true };
+
+  const gst = document.querySelector('#invoice .gst').innerText.trim();
+  const company = document.querySelector('#invoice .company').innerText.trim();
+  const address = document.querySelector('#invoice .inv-address').innerText.trim();
+  const toBlock = document.getElementById('customerBlock').innerText.trim();
+  const billNo  = document.getElementById('setBillNo').value;
+  const dateStr = document.getElementById('dispDate').textContent;
+  const bank    = document.querySelector('#invoice .bank').innerText.trim();
+  const showRoy = document.getElementById('setShowRoyalty').value === 'yes';
+  const royalty = num(document.getElementById('setRoyalty').value);
+  const advance = num(document.getElementById('setAdvance').value);
+  const cgstRate = num(document.getElementById('setCgst').value);
+  const sgstRate = num(document.getElementById('setSgst').value);
+
+  // Row 1: GST + Company
+  ws.mergeCells('A1:H1');
+  const r1 = ws.getCell('A1');
+  r1.value = `${gst}\n${company}`;
+  r1.font = { name:'Arial', bold:true, size:14 };
+  r1.alignment = center;
+  r1.border = border;
+  ws.getRow(1).height = 42;
+
+  // Row 2: Address
+  ws.mergeCells('A2:H2');
+  const r2 = ws.getCell('A2');
+  r2.value = address;
+  r2.font = { name:'Arial', size:9 };
+  r2.alignment = center;
+  r2.border = border;
+  ws.getRow(2).height = 24;
+
+  // Row 3: Tax Invoice title
+  ws.mergeCells('A3:H3');
+  const r3 = ws.getCell('A3');
+  r3.value = 'Tax Invoice';
+  r3.font = { name:'Arial', bold:true, size:12, underline:true };
+  r3.alignment = center;
+  r3.border = border;
+  ws.getRow(3).height = 20;
+
+  // Rows 4-5: To block + Date / Bill no
+  ws.mergeCells('A4:E5');
+  const toCell = ws.getCell('A4');
+  toCell.value = 'To,\n' + toBlock;
+  toCell.font = { name:'Arial', size:9 };
+  toCell.alignment = { vertical:'top', horizontal:'left', wrapText:true };
+  toCell.border = border;
+
+  ws.mergeCells('F4:H4');
+  const dateCell = ws.getCell('F4');
+  dateCell.value = `Date: ${dateStr}`;
+  dateCell.font = { name:'Arial', bold:true, size:10 };
+  dateCell.alignment = left;
+  dateCell.border = border;
+
+  ws.mergeCells('F5:H5');
+  const billCell = ws.getCell('F5');
+  billCell.value = `Bill No: ${billNo}`;
+  billCell.font = { name:'Arial', bold:true, size:10 };
+  billCell.alignment = left;
+  billCell.border = border;
+
+  ws.getRow(4).height = 60;
+  ws.getRow(5).height = 22;
+
+  // Row 6: Table headers
+  const headers = ['Sr. No','DATE','VEHICLE NO.','CHALLAN NO','DESCRIPTION','Quantity','Unit / Rate','AMOUNT'];
+  const hRow = ws.getRow(6);
+  headers.forEach((h, i) => {
+    const c = hRow.getCell(i+1);
+    c.value = h;
+    c.font = { name:'Arial', bold:true, size:10 };
+    c.alignment = center;
+    c.border = border;
+    c.fill = { type:'pattern', pattern:'solid', fgColor:{ argb:'FFE9EEF5' } };
+  });
+  hRow.height = 26;
+
+  // Data rows (start at row 7)
+  let r = 7;
+  rows.forEach((row, idx) => {
+    const rr = ws.getRow(r);
+    const qtyText = `${row.qty} ${row.unit}`.trim();
+    rr.values = [ idx+1, row.date, row.vehicle, row.challan, row.desc, qtyText, row.rate, { formula:`G${r}*${row.qty || 0}` } ];
+    // Replace H with calculated value formula based on extracted qty
+    rr.getCell(8).value = { formula: `${row.qty || 0}*G${r}`, result: num(row.qty)*num(row.rate) };
+    for (let c=1; c<=8; c++) {
+      const cell = rr.getCell(c);
+      cell.font = { name:'Arial', size:10 };
+      cell.alignment = c===5 ? left : (c===8 ? right : center);
+      cell.border = border;
+      if (c===7 || c===8) cell.numFmt = '#,##0.00';
+    }
+    rr.height = 18;
+    r++;
+  });
+
+  const lastDataRow = r - 1;
+
+  // Total row
+  ws.mergeCells(`A${r}:E${r}`);
+  const wordsLabel = ws.getCell(`A${r}`);
+  wordsLabel.value = 'Total Invoice in Words: ' + numberToWords(num(document.getElementById('grandTotal').textContent.replace(/,/g,'')));
+  wordsLabel.font = { name:'Arial', italic:true, bold:true, size:10 };
+  wordsLabel.alignment = left;
+  wordsLabel.border = border;
+
+  ws.mergeCells(`F${r}:G${r}`);
+  ws.getCell(`F${r}`).value = 'Total Amount';
+  ws.getCell(`F${r}`).font = { name:'Arial', bold:true, size:10 };
+  ws.getCell(`F${r}`).alignment = right;
+  ws.getCell(`F${r}`).border = border;
+  ws.getCell(`H${r}`).value  = { formula: `SUM(H7:H${lastDataRow})` };
+  ws.getCell(`H${r}`).font   = { name:'Arial', bold:true, size:10 };
+  ws.getCell(`H${r}`).alignment = right;
+  ws.getCell(`H${r}`).border = border;
+  ws.getCell(`H${r}`).numFmt = '#,##0.00';
+  const subTotalRow = r;
+  r++;
+
+  // CGST
+  ws.mergeCells(`F${r}:G${r}`);
+  ws.getCell(`F${r}`).value = `CGST ${cgstRate}%`;
+  ws.getCell(`F${r}`).font = { name:'Arial', size:10 };
+  ws.getCell(`F${r}`).alignment = right;
+  ws.getCell(`F${r}`).border = border;
+  ws.getCell(`H${r}`).value = { formula: `${cgstRate/100}*H${subTotalRow}` };
+  ws.getCell(`H${r}`).numFmt = '#,##0.00';
+  ws.getCell(`H${r}`).alignment = right;
+  ws.getCell(`H${r}`).border = border;
+  const cgstRowNum = r;
+  r++;
+
+  // SGST
+  ws.mergeCells(`F${r}:G${r}`);
+  ws.getCell(`F${r}`).value = `SGST ${sgstRate}%`;
+  ws.getCell(`F${r}`).font = { name:'Arial', size:10 };
+  ws.getCell(`F${r}`).alignment = right;
+  ws.getCell(`F${r}`).border = border;
+  ws.getCell(`H${r}`).value = { formula: `${sgstRate/100}*H${subTotalRow}` };
+  ws.getCell(`H${r}`).numFmt = '#,##0.00';
+  ws.getCell(`H${r}`).alignment = right;
+  ws.getCell(`H${r}`).border = border;
+  const sgstRowNum = r;
+  r++;
+
+  let royaltyRowNum = null;
+  if (showRoy) {
+    ws.mergeCells(`F${r}:G${r}`);
+    ws.getCell(`F${r}`).value = 'Royalty';
+    ws.getCell(`F${r}`).font = { name:'Arial', size:10 };
+    ws.getCell(`F${r}`).alignment = right;
+    ws.getCell(`F${r}`).border = border;
+    ws.getCell(`H${r}`).value = royalty;
+    ws.getCell(`H${r}`).numFmt = '#,##0.00';
+    ws.getCell(`H${r}`).alignment = right;
+    ws.getCell(`H${r}`).border = border;
+    royaltyRowNum = r;
+    r++;
+  }
+
+  // Advance
+  ws.mergeCells(`F${r}:G${r}`);
+  ws.getCell(`F${r}`).value = 'Advance Amount';
+  ws.getCell(`F${r}`).font = { name:'Arial', size:10 };
+  ws.getCell(`F${r}`).alignment = right;
+  ws.getCell(`F${r}`).border = border;
+  ws.getCell(`H${r}`).value = advance || '-';
+  ws.getCell(`H${r}`).numFmt = advance ? '#,##0.00' : '@';
+  ws.getCell(`H${r}`).alignment = right;
+  ws.getCell(`H${r}`).border = border;
+  const advRowNum = r;
+  r++;
+
+  // Bank details merged across previous block (A..E from subTotalRow+1 to r-1)
+  if (r-1 > subTotalRow) {
+    ws.mergeCells(`A${subTotalRow+1}:E${r-1}`);
+    const bankCell = ws.getCell(`A${subTotalRow+1}`);
+    bankCell.value = bank;
+    bankCell.font = { name:'Arial', size:9 };
+    bankCell.alignment = { vertical:'top', horizontal:'left', wrapText:true };
+    bankCell.border = border;
+  }
+
+  // Final Amount
+  ws.mergeCells(`F${r}:G${r}`);
+  ws.getCell(`F${r}`).value = 'Final Amount';
+  ws.getCell(`F${r}`).font = { name:'Arial', bold:true, size:11, color:{argb:'FFFFFFFF'} };
+  ws.getCell(`F${r}`).alignment = right;
+  ws.getCell(`F${r}`).border = border;
+  ws.getCell(`F${r}`).fill = { type:'pattern', pattern:'solid', fgColor:{ argb:'FF1E3A5F' } };
+  const finalFormula = `H${subTotalRow}+H${cgstRowNum}+H${sgstRowNum}` + (royaltyRowNum?`-H${royaltyRowNum}`:'') + (advance?`-H${advRowNum}`:'');
+  ws.getCell(`H${r}`).value = { formula: finalFormula };
+  ws.getCell(`H${r}`).numFmt = '#,##0.00';
+  ws.getCell(`H${r}`).font = { name:'Arial', bold:true, size:11, color:{argb:'FFFFFFFF'} };
+  ws.getCell(`H${r}`).alignment = right;
+  ws.getCell(`H${r}`).border = border;
+  ws.getCell(`H${r}`).fill = { type:'pattern', pattern:'solid', fgColor:{ argb:'FF1E3A5F' } };
+  r++;
+
+  // Signature row
+  ws.mergeCells(`A${r}:E${r}`);
+  ws.getCell(`A${r}`).value = '';
+  ws.getCell(`A${r}`).border = border;
+  ws.mergeCells(`F${r}:H${r}`);
+  const sigCell = ws.getCell(`F${r}`);
+  sigCell.value = 'FOR DARSHANA ENTERPRISES';
+  sigCell.font = { name:'Arial', bold:true, size:10 };
+  sigCell.alignment = center;
+  sigCell.border = border;
+  ws.getRow(r).height = 40;
+
+  // Save
+  const buf = await wb.xlsx.writeBuffer();
+  const blob = new Blob([buf], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
+  const filename = `Darshana_Invoice_${billNo}_${dateStr.replace(/\//g,'-')}.xlsx`;
+  saveAs(blob, filename);
+}
+
+/* ---------------- Init ---------------- */
+window.addEventListener('DOMContentLoaded', () => {
+  wireSettings();
+  render();
+});
+</script>
+</body>
+</html>

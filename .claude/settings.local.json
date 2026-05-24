@@ -1,0 +1,11 @@
+{
+  "permissions": {
+    "allow": [
+      "Skill(anthropic-skills:xlsx)",
+      "Skill(anthropic-skills:xlsx:*)",
+      "Bash(pip install *)",
+      "Bash(python -c ' *)",
+      "Bash(git --version)"
+    ]
+  }
+}
